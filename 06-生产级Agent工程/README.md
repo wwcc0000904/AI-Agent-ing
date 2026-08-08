@@ -691,6 +691,209 @@ async def check_database() -> str:
         return "error"
 ```
 
+### 5.4 Langfuse 集成教程
+
+```python
+"""
+Langfuse 集成 — Agent 可观测性
+pip install langfuse
+"""
+from langfuse import Langfuse
+from langfuse.decorators import observe, langfuse_context
+
+# 初始化
+langfuse = Langfuse(
+    public_key="your-public-key",
+    secret_key="your-secret-key",
+    host="https://cloud.langfuse.com",  # 或自部署地址
+)
+
+@observe(as_type="generation")  # 标记为 LLM 调用
+def call_llm_tracked(messages, model, tools=None):
+    """带追踪的 LLM 调用"""
+    import anthropic
+    client = anthropic.Anthropic()
+
+    response = client.messages.create(
+        model=model, max_tokens=4096, tools=tools, messages=messages,
+    )
+
+    # 记录到 Langfuse
+    langfuse_context.update_current_observation(
+        model=model,
+        input=messages,
+        output=[b.text for b in response.content if hasattr(b, 'text')],
+        usage={
+            "input": response.usage.input_tokens,
+            "output": response.usage.output_tokens,
+        },
+    )
+
+    return response
+
+@observe()  # 标记为 Span
+def agent_run_tracked(user_message: str):
+    """带追踪的 Agent 运行"""
+    messages = [{"role": "user", "content": user_message}]
+    for iteration in range(5):
+        response = call_llm_tracked(messages, "claude-sonnet-4-20250514")
+        # ... 处理工具调用 ...
+    return result
+
+# 运行后在 Langfuse UI 查看：
+# - 每次调用的输入/输出
+# - Token 消耗和成本
+# - 延迟分布
+# - 错误率
+```
+
+### 5.5 成本优化实战
+
+```python
+"""成本优化：智能模型路由"""
+
+MODEL_TIERS = {
+    "simple": "claude-haiku-4-5-20251001",     # $1/$5 per M tokens
+    "medium": "claude-sonnet-4-20250514",      # $3/$15 per M tokens
+    "complex": "claude-opus-4-20250514",       # $15/$75 per M tokens
+}
+
+def classify_complexity(user_message: str) -> str:
+    """判断问题复杂度（用小模型）"""
+    import anthropic
+    client = anthropic.Anthropic()
+    response = client.messages.create(
+        model="claude-haiku-4-5-20251001",
+        max_tokens=10,
+        messages=[{
+            "role": "user",
+            "content": f"将以下问题分类为 simple/medium/complex，只输出一个词：\n{user_message[:200]}"
+        }],
+    )
+    return response.content[0].text.strip().lower()
+
+def smart_agent_loop(user_message: str) -> str:
+    """智能路由：根据复杂度选择模型"""
+    complexity = classify_complexity(user_message)
+    model = MODEL_TIERS.get(complexity, MODEL_TIERS["medium"])
+    print(f"  📊 复杂度: {complexity} → 模型: {model}")
+    return agent_loop(user_message, model=model)
+
+# Prompt Caching（Claude 支持）
+def cached_call(user_message: str, system: str):
+    """利用 Prompt Caching 降低成本"""
+    import anthropic
+    client = anthropic.Anthropic()
+    response = client.messages.create(
+        model="claude-sonnet-4-20250514",
+        max_tokens=4096,
+        system=[{
+            "type": "text",
+            "text": system,
+            "cache_control": {"type": "ephemeral"},  # 启用缓存
+        }],
+        messages=[{"role": "user", "content": user_message}],
+    )
+    # 缓存命中后，system prompt 的 token 只计一次费用
+    return response.content[0].text
+```
+
+---
+
+## 第 6 章：Agent 测试策略
+
+### 6.1 工具单元测试
+
+```python
+"""工具测试 — 不调用真实 API"""
+import unittest
+from unittest.mock import patch, MagicMock
+
+class TestStockTools(unittest.TestCase):
+
+    @patch("akshare.stock_zh_a_spot_em")
+    def test_get_realtime_quote(self, mock_ak):
+        # Mock akshare 返回
+        import pandas as pd
+        mock_ak.return_value = pd.DataFrame({
+            "代码": ["600519"],
+            "名称": ["贵州茅台"],
+            "最新价": [1850.0],
+            "涨跌幅": [1.5],
+            "成交量": [12345],
+        })
+        result = get_realtime_quote("600519")
+        self.assertIn("贵州茅台", result)
+        self.assertIn("1850", result)
+
+    @patch("akshare.stock_zh_a_spot_em")
+    def test_quote_not_found(self, mock_ak):
+        import pandas as pd
+        mock_ak.return_value = pd.DataFrame(columns=["代码", "名称"])
+        result = get_realtime_quote("999999")
+        self.assertIn("未找到", result)
+
+    def test_calculate_safe(self):
+        self.assertIn("14", calculate("2+3*4"))
+        self.assertIn("错误", calculate("__import__('os')"))
+```
+
+### 6.2 Agent Loop 集成测试
+
+```python
+"""Agent Loop 测试 — Mock LLM"""
+def test_agent_loop_basic():
+    """测试基本对话（无工具调用）"""
+    with patch("anthropic.Anthropic") as MockClient:
+        mock_response = MagicMock()
+        mock_response.content = [MagicMock(type="text", text="你好！")]
+        mock_response.stop_reason = "end_turn"
+        MockClient.return_value.messages.create.return_value = mock_response
+
+        result = agent_loop("你好")
+        assert "你好" in result
+
+def test_agent_loop_tool_call():
+    """测试工具调用流程"""
+    with patch("anthropic.Anthropic") as MockClient:
+        # 第一次返回：工具调用
+        tool_response = MagicMock()
+        tool_response.content = [
+            MagicMock(type="tool_use", id="t1", name="calculate", input={"expression": "1+1"})
+        ]
+        tool_response.stop_reason = "tool_use"
+
+        # 第二次返回：最终回答
+        text_response = MagicMock()
+        text_response.content = [MagicMock(type="text", text="1+1=2")]
+        text_response.stop_reason = "end_turn"
+
+        MockClient.return_value.messages.create.side_effect = [tool_response, text_response]
+        result = agent_loop("计算 1+1")
+        assert "2" in result
+```
+
+### 6.3 API 端点测试
+
+```python
+"""FastAPI 测试"""
+from fastapi.testclient import TestClient
+
+def test_chat_endpoint():
+    app = create_app()
+    client = TestClient(app)
+    response = client.post("/v1/chat", json={"message": "你好"})
+    assert response.status_code == 200
+    assert "reply" in response.json()
+
+def test_health_endpoint():
+    app = create_app()
+    client = TestClient(app)
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
+```
+
 ---
 
 ## 第 5 章：API 服务化

@@ -378,6 +378,100 @@ result = app.invoke({"messages": [...]})
 result = app.invoke(None, config={"configurable": {"thread_id": "1"}})
 ```
 
+### 4.5 状态管理深入
+
+```python
+from typing import TypedDict, Annotated
+from langgraph.graph import StateGraph, END
+import operator
+
+class ResearchState(TypedDict):
+    # Annotated[list, operator.add] 表示：新值追加到列表（而非替换）
+    messages: Annotated[list, operator.add]
+
+    # 普通字段：新值替换旧值
+    stock_symbol: str
+    current_step: str
+
+    # 可以用 reducer 自定义合并逻辑
+    # 例如：只保留最新的 10 条消息
+    # messages: Annotated[list, lambda old, new: (old + new)[-10:]]
+
+# Reducer 的作用：
+# 当多个节点同时更新同一个字段时，reducer 决定如何合并
+# operator.add → 追加
+# lambda a,b: b → 替换（默认行为）
+# 自定义 → 任意逻辑
+```
+
+### 4.6 持久化和检查点
+
+```python
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+# 创建 SQLite 检查点
+memory = SqliteSaver.from_conn_string(":memory:")
+# 或持久化到文件
+memory = SqliteSaver.from_conn_string("./checkpoints.db")
+
+# 编译图时启用检查点
+app = graph.compile(checkpointer=memory)
+
+# 运行时指定 thread_id（会话标识）
+config = {"configurable": {"thread_id": "user-123"}}
+result = app.invoke({"stock_symbol": "600519"}, config=config)
+
+# 之后可以恢复会话
+# app.invoke(None, config=config) → 从上次中断处继续
+
+# 查看历史状态
+history = list(app.get_state_history(config))
+for state in history:
+    print(f"Step: {state.metadata.get('step')}, Values: {state.values.keys()}")
+```
+
+### 4.7 流式输出
+
+```python
+# stream_events 获取中间步骤的实时输出
+async for event in app.astream_events(
+    {"stock_symbol": "600519"},
+    config=config,
+    version="v2",
+):
+    kind = event["event"]
+    if kind == "on_chain_start":
+        print(f"▶ 开始: {event['name']}")
+    elif kind == "on_chain_end":
+        print(f"✅ 完成: {event['name']}")
+    elif kind == "on_chat_model_stream":
+        # LLM 流式输出
+        content = event["data"]["chunk"].content
+        if content:
+            print(content, end="", flush=True)
+```
+
+### 4.8 子图（Subgraph）
+
+```python
+# 子图：将复杂的子流程封装为一个节点
+analysis_subgraph = StateGraph(AnalysisState)
+analysis_subgraph.add_node("technical", technical_analysis)
+analysis_subgraph.add_node("fundamental", fundamental_analysis)
+analysis_subgraph.add_node("merge", merge_analysis)
+analysis_subgraph.set_entry_point("technical")
+analysis_subgraph.add_edge("technical", "merge")
+analysis_subgraph.add_edge("fundamental", "merge")
+analysis_subgraph.add_edge("merge", END)
+analysis_app = analysis_subgraph.compile()
+
+# 在主图中作为节点使用
+main_graph = StateGraph(MainState)
+main_graph.add_node("collect_data", collect_data)
+main_graph.add_node("analysis", analysis_app)  # 子图作为节点
+main_graph.add_node("report", generate_report)
+```
+
 ---
 
 ## 第 5 章：LangGraph 实战 — 投研分析流水线
