@@ -724,3 +724,187 @@ pi-agent 的设计告诉我们：
 - [ ] 理解 Token 计价和成本控制
 - [ ] 完成 api-playground 项目
 - [ ] 完成 prompt-lab 项目
+
+---
+
+## 阶段练习题（10 题 + 参考答案）
+
+### 练习 1：Token 计数对比
+**题目**：用 tiktoken 计算以下文本的 token 数，对比中英文差异：
+- "人工智能是计算机科学的分支"
+- "Artificial Intelligence is a branch of computer science"
+- "茅台 2024 年营业收入增长 15%"
+
+**参考答案**：
+```python
+import tiktoken
+enc = tiktoken.get_encoding("cl100k_base")
+texts = [
+    "人工智能是计算机科学的分支",
+    "Artificial Intelligence is a branch of computer science",
+    "茅台 2024 年营业收入增长 15%",
+]
+for t in texts:
+    tokens = enc.encode(t)
+    print(f"{t[:20]}... → {len(tokens)} tokens: {tokens}")
+# 中文约 2-3 token/字，英文约 1 token/词
+```
+
+### 练习 2：Zero-shot vs Few-shot 效果对比
+**题目**：设计一个情感分类任务，分别用 Zero-shot 和 Few-shot 测试 5 条投资评论，对比准确率。
+
+**参考答案**：
+```python
+comments = [
+    "这家公司利润大幅增长，强烈推荐买入",  # 正面
+    "财报造假被查，赶紧跑",               # 负面
+    "公司发布了常规人事变动公告",           # 中性
+    "分析师上调目标价至 200 元",           # 正面
+    "产品召回事件持续发酵",               # 负面
+]
+
+few_shot_prompt = """将投资评论分类为正面/负面/中性。
+
+评论：业绩超预期，股价涨停
+分类：正面
+
+评论：公司被证监会调查
+分类：负面
+
+评论：公司召开年度股东大会
+分类：中性
+
+评论：{comment}
+分类："""
+
+for c in comments:
+    result = call(few_shot_prompt.format(comment=c), temperature=0)
+    print(f"{c[:15]}... → {result.strip()}")
+```
+
+### 练习 3：Chain-of-Thought 提升数学推理
+**题目**：让 LLM 计算复利问题，对比有无 CoT 的准确率。问题："本金 10 万，年化 8%，复利 10 年后本息合计多少？"
+
+**参考答案**：
+```python
+question = "本金10万元，年化收益率8%，按年复利计算，10年后本息合计多少？"
+
+# 无 CoT
+result_no_cot = call(question, temperature=0)
+print(f"无 CoT: {result_no_cot}")
+
+# 有 CoT
+result_cot = call(f"{question}\n\n请用公式 A = P(1+r)^n 一步一步计算：", temperature=0)
+print(f"有 CoT: {result_cot}")
+
+# 正确答案：100000 * (1.08)^10 ≈ 215,892.50 元
+```
+
+### 练习 4：结构化 JSON 输出
+**题目**：设计一个 Prompt，让 LLM 分析 3 只股票并输出标准 JSON 数组。要求包含：股票名、代码、评级（买入/持有/卖出）、理由。
+
+**参考答案**：
+```python
+prompt = """分析以下 3 只股票，以 JSON 数组格式输出。
+
+股票：贵州茅台(600519)、宁德时代(300750)、比亚迪(002594)
+
+输出格式（严格 JSON 数组）：
+[
+    {
+        "name": "股票名称",
+        "code": "股票代码",
+        "rating": "买入/持有/卖出之一",
+        "reason": "一句话理由"
+    }
+]
+
+只输出 JSON，不要其他文字。"""
+
+result = call(prompt, temperature=0)
+import json
+data = json.loads(result)
+for stock in data:
+    print(f"{stock['name']}({stock['code']}): {stock['rating']} - {stock['reason']}")
+```
+
+### 练习 5：温度参数实验
+**题目**：用温度 0、0.3、0.7、1.0 分别生成 5 次"用一句话比喻股市"，观察多样性变化。
+
+**参考答案**：
+```python
+from collections import Counter
+
+prompt = "用一个比喻描述股市，限15字以内。只输出比喻句。"
+
+for temp in [0, 0.3, 0.7, 1.0]:
+    results = [call(prompt, temperature=temp) for _ in range(5)]
+    unique = len(set(results))
+    print(f"\n温度 {temp}: {unique}/5 个不同结果")
+    for r in results:
+        print(f"  → {r}")
+# 温度0: 全部相同
+# 温度1.0: 大部分不同
+```
+
+### 练习 6：系统提示设计
+**题目**：设计 3 个不同风格的系统提示（严谨分析师、通俗教育者、激进交易员），让 LLM 回答同一个问题，观察差异。
+
+### 练习 7：多轮对话上下文管理
+**题目**：实现一个 5 轮投资对话，观察 LLM 如何利用上下文。在第 3 轮突然改变话题，看 LLM 是否能适应。
+
+### 练习 8：Prompt 调试
+**题目**：故意设计一个有歧义的 Prompt（如"分析苹果"——水果还是公司？），观察 LLM 的回答，然后改进 Prompt 消除歧义。
+
+### 练习 9：中文 vs 英文 Prompt 效果对比
+**题目**：同一个任务分别用中文和英文 Prompt，对比输出质量和 token 消耗。
+
+### 练习 10：错误处理
+**题目**：在 api-playground 中故意使用错误的 API Key，观察错误类型，实现优雅的错误处理和重试。
+
+---
+
+## 常见困惑 FAQ
+
+**Q: 为什么同样的 Prompt 每次结果不同？**
+A: 因为 LLM 采样有随机性。设 `temperature=0` 可以最大程度保证一致性，但即使如此，浮点运算的微小差异也可能导致不同。关键 Prompt 应该设低温度 + Few-shot 约束。
+
+**Q: Prompt 太长会有什么问题？**
+A: 三个问题：（1）消耗更多 token = 更贵；（2）挤压留给回答的空间；（3）LLM 可能"忽略"中间部分（Lost in the Middle 现象）。建议 system prompt 控制在 500-1000 token。
+
+**Q: 中文 Prompt 效果比英文差吗？**
+A: 主流模型（Claude、GPT-4o）的中文能力已经很强，差距很小。但英文 Prompt 的 token 效率更高（同样的意思，中文 token 数约为英文的 1.5-2 倍），所以成本更高。
+
+**Q: 如何让 LLM 不"废话"？**
+A: 在 Prompt 中明确约束："用一句话回答"、"不超过 100 字"、"直接给结论，不要解释"。也可以用 Few-shot 示例展示期望的简洁程度。
+
+**Q: API 调用报 429 错误怎么办？**
+A: 这是速率限制。实现指数退避重试：等待 1s → 2s → 4s。长期方案：升级 API 套餐、使用 Prompt Caching、合并请求。
+
+**Q: API 调用报 401 错误怎么办？**
+A: API Key 无效或过期。检查：（1）Key 是否正确复制（没有多余空格）；（2）环境变量名是否正确（`ANTHROPIC_API_KEY` vs `OPENAI_API_KEY`）；（3）账户是否欠费。
+
+**Q: LLM 输出被截断怎么办？**
+A: `max_tokens` 太小。增大它，或者在 Prompt 中要求"简洁回答"。Claude 的 stop_reason 如果是 "length" 说明被截断了。
+
+**Q: 如何选择用哪个模型？**
+A: 简单任务用小模型（Haiku/GPT-4o-mini），复杂推理用大模型（Sonnet/GPT-4o）。不确定时先用小模型测试，效果不好再升级。
+
+---
+
+## 外部资源推荐
+
+### 必读
+- [Anthropic Prompt Engineering 官方指南](https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering) — 最权威的 Prompt 教程
+- [OpenAI Cookbook](https://cookbook.openai.com/) — 大量 API 使用示例和最佳实践
+- [Google AI Prompt Engineering](https://ai.google.dev/gemini-api/docs/prompting-intro) — Google 视角的 Prompt 指南
+
+### 进阶
+- [Prompt Engineering Guide](https://www.promptingguide.ai/) — 社区维护的全面指南（多语言）
+- [LLM University by Cohere](https://docs.cohere.com/docs/llmu) — 免费 LLM 课程
+- [Andrej Karpathy: Let's build GPT](https://www.youtube.com/watch?v=kCc8FmEb1nY) — 从零理解 Transformer（视频）
+
+### 工具
+- [tiktoken 在线计算器](https://tiktokenizer.vercel.app/) — 可视化 token 切分
+- [Anthropic Workbench](https://console.anthropic.com/workbench) — 在线测试 Prompt
+- [OpenAI Playground](https://platform.openai.com/playground) — 在线测试 Prompt

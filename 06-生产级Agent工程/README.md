@@ -1048,3 +1048,65 @@ Week 4: 监控 + 部署 + 测试
 - [ ] 用 Docker 容器化 Agent 服务
 - [ ] 用 FastAPI 构建 Agent API
 - [ ] **完成毕业项目：天玑 v2**
+
+---
+
+## 阶段练习题（8 题 + 参考答案）
+
+### 练习 1：Agent 评估系统
+**题目**：实现一个自动化评估系统，用 10 个测试用例评估你的 mini-agent。指标：任务成功率、平均步骤数、平均 token 消耗。
+
+### 练习 2：LLM-as-Judge
+**题目**：用 Claude 评估另一个 LLM 的回答质量。设计评估 Prompt，让 Claude 输出结构化的评分（准确度/完整性/相关性各 0-10 分）。
+
+### 练习 3：链路追踪
+**题目**：给 mini-agent 添加链路追踪，记录每一步的：工具名、输入、输出、耗时。输出为 JSON 格式的 trace 文件。
+
+### 练习 4：Token 成本监控
+**题目**：实现一个 Token 成本追踪器，记录每次 LLM 调用的 input/output token 和成本。结束时输出总成本报告。
+
+### 练习 5：Prompt 注入检测
+**题目**：实现一个输入过滤器，检测以下注入模式：（1）"忽略之前的指令"；（2）"你现在是..."；（3）超长输入（>10000字）。写 10 个测试用例。
+
+### 练习 6：Docker 部署
+**题目**：把你的 mini-agent 或 stock-toolkit 容器化。写 Dockerfile + docker-compose.yml，确保 `docker-compose up` 能运行。
+
+### 练习 7：FastAPI Agent API
+**题目**：给 mini-agent 加一个 REST API 接口 `POST /chat`，接收 `{"message": "..."}` 返回 `{"reply": "..."}`。
+
+### 练习 8：天玑 v2 集成测试
+**题目**：给天玑 v2 的每个模块写单元测试：工具测试（mock akshare）、Agent Loop 测试（mock LLM）、API 测试（TestClient）。
+
+---
+
+## 常见困惑 FAQ
+
+**Q: Agent 评估用人工还是自动？**
+A: 两者结合。自动评估用于日常回归测试（每次改 Prompt 都跑），人工评估用于关键质量点检（每周抽查）。用 LLM-as-Judge 是折中方案。
+
+**Q: Langfuse 和 LangSmith 选哪个？**
+A: Langfuse 开源免费可自部署，LangSmith 是 LangChain 的商业产品。推荐 Langfuse（成本低、数据在自己手里）。
+
+**Q: Agent 部署到生产后最常见的问题？**
+A: （1）Token 成本超预期（没有预算控制）；（2）LLM 延迟波动（用户体验差）；（3）工具调用失败率高（外部 API 不稳定）；（4）Prompt 注入（安全风险）。
+
+**Q: 如何降低 Agent 的 Token 成本？**
+A: （1）简单任务用小模型；（2）Prompt Caching（Claude 支持）；（3）压缩上下文历史；（4）缓存相似查询的结果；（5）限制 max_tokens。
+
+---
+
+## 外部资源推荐
+
+### 必读
+- [Langfuse 官方文档](https://langfuse.com/docs) — Agent 可观测性平台
+- [FastAPI 官方教程](https://fastapi.tiangolo.com/tutorial/) — API 框架
+- [Docker 官方教程](https://docs.docker.com/get-started/) — 容器化基础
+
+### 进阶
+- [RAGAS 评估框架](https://docs.ragas.io/) — RAG 评估标准
+- [OWASP LLM Top 10](https://owasp.org/www-project-top-10-for-large-language-model-applications/) — LLM 安全风险清单
+- [Anthropic 安全最佳实践](https://docs.anthropic.com/en/docs/system-prompts#anthropic-t%26c%26s) — Prompt 安全
+
+### 工具
+- [LangSmith](https://smith.langchain.com/) — Agent 追踪和评估
+- [Helicone](https://www.helicone.ai/) — LLM API 监控

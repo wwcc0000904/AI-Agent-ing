@@ -585,3 +585,60 @@ Server → Client:
 - [ ] 理解 Agent 间通信协议设计
 - [ ] 完成 3 种协作模式项目
 - [ ] 完成投研流水线项目
+
+---
+
+## 阶段练习题（8 题 + 参考答案）
+
+### 练习 1：顺序流水线
+**题目**：实现一个 3 步顺序流水线：数据采集 Agent → 分析 Agent → 报告 Agent。每个 Agent 用不同的 system prompt。
+
+### 练习 2：并行扇出
+**题目**：实现 3 个分析 Agent 并行执行（技术面、基本面、情绪面），然后汇总。用 `asyncio.gather` 或 `ThreadPoolExecutor`。
+
+### 练习 3：层级结构
+**题目**：实现 Manager Agent，它能根据任务内容自动选择合适的 Worker Agent。Manager 制定计划 → 分配任务 → 汇总结果。
+
+### 练习 4：竞争模式
+**题目**：让 3 个 Agent 分别给出投资建议（看多/看空/中性），然后用 Judge Agent 选出最有说服力的观点。
+
+### 练习 5：LangGraph 条件路由
+**题目**：用 LangGraph 实现一个分类器：根据用户问题的意图（查询/分析/建议），路由到不同的处理节点。
+
+### 练习 6：LangGraph 检查点
+**题目**：给 LangGraph 图添加 SQLite checkpointer，实现对话持久化。关闭程序后重新打开能继续之前的对话。
+
+### 练习 7：Agent 通信协议
+**题目**：设计一个简单的 JSON 消息格式，实现两个 Agent 之间的请求-响应通信。包含：消息 ID、发送者、接收者、内容、时间戳。
+
+### 练习 8：多 Agent 成本优化
+**题目**：实现一个系统，简单问题用 Haiku（便宜），复杂问题用 Sonnet（贵）。让 Manager Agent 判断问题复杂度并路由。
+
+---
+
+## 常见困惑 FAQ
+
+**Q: LangGraph 和 LangChain 的关系？**
+A: LangGraph 是 LangChain 团队做的，但它是一个独立包。LangChain 是通用的 LLM 应用框架，LangGraph 专注于**有状态的图工作流**。可以单独用 LangGraph，不需要 LangChain。
+
+**Q: 多 Agent 的通信开销怎么控制？**
+A: （1）减少 Agent 间传递的数据量（只传摘要不传全文）；（2）共享状态而非消息传递；（3）小问题不要拆分多 Agent；（4）用缓存避免重复调用。
+
+**Q: 什么时候用 LangGraph vs CrewAI？**
+A: LangGraph：需要精细控制流程、条件路由、持久化。CrewAI：快速原型、声明式定义角色。生产环境推荐 LangGraph，学习和原型用 CrewAI。
+
+**Q: 多 Agent 系统调试困难怎么办？**
+A: （1）给每个 Agent 加日志前缀（`[技术分析]`、`[基本面]`）；（2）记录每步的输入输出；（3）用 LangSmith/Langfuse 追踪；（4）先单独测试每个 Agent，再组合。
+
+---
+
+## 外部资源推荐
+
+### 必读
+- [LangGraph 官方文档](https://langchain-ai.github.io/langgraph/) — 官方教程和示例
+- [LangGraph Academy](https://academy.langchain.com/courses/intro-to-langgraph) — 免费在线课程
+- [CrewAI 官方文档](https://docs.crewai.com/) — CrewAI 使用指南
+
+### 进阶
+- [Multi-Agent Systems 论文综述](https://arxiv.org/abs/2402.01680) — 学术前沿
+- [LangGraph vs CrewAI vs AutoGen 对比](https://www.pragmaticengineer.com/p/ai-agent-frameworks) — 框架选型参考

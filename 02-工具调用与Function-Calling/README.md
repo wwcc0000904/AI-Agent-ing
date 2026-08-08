@@ -733,3 +733,81 @@ def get_stock_announcement(symbol: str) -> str:
 - [ ] 了解 MCP 协议基本概念
 - [ ] 完成 5 个基础工具
 - [ ] 完成 6 个投研工具
+
+---
+
+## 阶段练习题（10 题 + 参考答案）
+
+### 练习 1：最简 Function Calling
+**题目**：实现一个只有一个工具（查天气）的 Function Calling demo，用 Claude API。要求能处理"北京天气怎么样？"这类问题。
+
+**参考答案**：见 `projects/01-function-calling/main.py` 中的 `calculate` 工具实现，替换为天气查询即可。
+
+### 练习 2：工具描述 A/B 测试
+**题目**：同一个工具（查股价），写两个不同质量的描述。一个模糊（"获取数据"），一个精确（"获取A股实时行情..."）。测试 LLM 选对工具的准确率。
+
+### 练习 3：并行工具调用
+**题目**：给 LLM 提供 3 个工具（查茅台、查五粮液、查泸州老窖价格），问"白酒三巨头现在价格分别是多少？"，验证 LLM 是否并行调用 3 个工具。
+
+### 练习 4：工具错误处理
+**题目**：故意让一个工具返回错误（如查询不存在的股票代码），观察 LLM 如何处理。然后改进错误信息，让 LLM 能更好地恢复。
+
+### 练习 5：安全计算工具
+**题目**：实现一个不使用 `eval` 的安全数学计算工具（用 AST 解析），测试它能正确计算 `2+3*4` 和拒绝 `__import__('os').system('rm -rf /')`。
+
+### 练习 6：SQL 工具安全
+**题目**：实现一个 SQL 查询工具，要求：（1）只允许 SELECT；（2）阻止 DROP/DELETE/UPDATE；（3）限制返回行数。写测试用例验证安全性。
+
+### 练习 7：工具结果格式化
+**题目**：同一个工具返回原始数据（JSON），设计两种格式化方案：（1）面向 LLM 的简洁文本；（2）面向用户的表格。对比 LLM 理解效果。
+
+### 练习 8：akshare 投研工具
+**题目**：用 akshare 实现一个"获取股票基本面评分"工具，综合 PE、ROE、资产负债率等指标给出 0-100 分。
+
+### 练习 9：Claude vs OpenAI 格式对比
+**题目**：同一个工具调用任务，分别用 Claude API 和 OpenAI API 实现，对比代码差异和响应格式差异。
+
+### 练习 10：MCP Server
+**题目**：用 `mcp` Python 包实现一个最小的 MCP Server，提供 2 个工具（计算和获取时间）。
+
+---
+
+## 常见困惑 FAQ
+
+**Q: Function Calling 和 JSON mode 有什么区别？**
+A: JSON mode 只是强制输出 JSON 格式，但不涉及工具执行。Function Calling 是完整的工具调用协议：LLM 输出工具名+参数 → 你执行 → 结果返回给 LLM。Function Calling 的输出天然就是 JSON。
+
+**Q: 工具描述写多少字合适？**
+A: 50-200 字。太短 LLM 不知道何时用，太长浪费 token。关键信息：做什么 + 何时用 + 返回什么。参数描述 20-50 字/个。
+
+**Q: LLM 总是选错工具怎么办？**
+A: （1）检查工具描述是否有歧义；（2）减少工具数量（5 个以内最佳）；（3）在 system prompt 中明确"何时用哪个工具"的指引；（4）用 Few-shot 示例演示正确的工具选择。
+
+**Q: 工具执行超时怎么处理？**
+A: （1）设置合理的超时时间（HTTP 10s、数据库 5s）；（2）超时后返回有意义的错误信息给 LLM；（3）LLM 可能会尝试替代方案或告知用户。
+
+**Q: 工具返回值太大怎么办？**
+A: （1）限制返回行数（SQL 的 LIMIT、列表的 Top N）；（2）只返回关键字段；（3）压缩格式（去掉空格和换行）；（4）如果必须返回大量数据，分页或用摘要。
+
+**Q: 如何让 LLM 正确传中文参数？**
+A: 在参数描述中给出中文示例，如 `"description": "城市名称，如 '北京'、'上海'"`。Few-shot 示例也很有效。
+
+**Q: 多个工具功能重叠怎么办？**
+A: 合并为一个工具（用参数区分），或者在描述中明确区分："当用户问价格时用 get_price，问历史时用 get_history"。
+
+---
+
+## 外部资源推荐
+
+### 必读
+- [Anthropic Tool Use 官方文档](https://docs.anthropic.com/en/docs/build-with-claude/tool-use) — Claude 工具调用完整指南
+- [OpenAI Function Calling 官方文档](https://platform.openai.com/docs/guides/function-calling) — OpenAI 工具调用指南
+- [MCP 协议规范](https://modelcontextprotocol.io/) — MCP 官方文档
+
+### 进阶
+- [OpenAI Function Calling Best Practices](https://platform.openai.com/docs/guides/function-caling#best-practices-for-defining-functions) — 工具设计最佳实践
+- [Anthropic Tool Use Guide](https://docs.anthropic.com/en/docs/build-with-claude/tool-use#best-practices-for-tool-definitions) — 工具定义最佳实践
+
+### 工具
+- [akshare 官方文档](https://akshare.akfamily.xyz/) — A 股数据接口大全
+- [JSON Schema Validator](https://www.jsonschemavalidator.net/) — 在线验证 JSON Schema
